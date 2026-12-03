@@ -301,8 +301,9 @@ thead th, th[scope='row'] { color: var(--muted); font-weight: 700; text-align: l
 @media (max-width: 1000px) {
   .chapters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chapter { min-height: 160px; }
-  .hero-grid { grid-template-columns: minmax(0, 1.1fr) minmax(260px, .9fr); gap: 16px; }
-  .hero-art { width: min(100%, 420px); }
+  .hero-grid { grid-template-columns: 1fr; gap: 8px; }
+  .hero-art { width: min(100%, 340px); justify-self: center; margin-top: -12px; }
+  .hero-title { max-width: 12ch; font-size: clamp(3rem, 5.5vw, 3.8rem); }
 }
 
 /* Mobile navigation and layout */
