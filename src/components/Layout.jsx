@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import WordReveal from './WordReveal.jsx';
 
 function Brand({ footer = false }) {
   const [spinning, setSpinning] = useState(false);
@@ -7,11 +8,10 @@ function Brand({ footer = false }) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const handlePointerMove = event => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - 0.5;
-    const y = (event.clientY - rect.top) / rect.height - 0.5;
-    event.currentTarget.style.setProperty('--pointer-x', `${x * 14}deg`);
-    event.currentTarget.style.setProperty('--pointer-y', `${y * -14}deg`);
+    event.currentTarget.style.setProperty('--pointer-x', `${((event.clientX - rect.left) / rect.width - 0.5) * 18}deg`);
+    event.currentTarget.style.setProperty('--pointer-y', `${((event.clientY - rect.top) / rect.height - 0.5) * -18}deg`);
   };
 
   const resetTilt = event => {
@@ -27,23 +27,18 @@ function Brand({ footer = false }) {
   };
 
   return (
-    <a
-      className={`brand${footer ? ' brand-footer' : ''}`}
-      href="#home"
-      aria-label="Advanced Probability — return to top"
-      onPointerMove={handlePointerMove}
-      onPointerLeave={resetTilt}
-      onClick={handleClick}
-      data-reveal="rise-1"
-    >
-      <span className={`brand-mark${spinning ? ' logo-spinning' : ''}`} aria-hidden="true">
+    <a className={`brand${footer ? ' brand-footer' : ''}`} href="#home" aria-label="Advanced Probability, Dr. Muhammad Ibrahim Jabr — return to top" onClick={handleClick} data-reveal="rise-1">
+      <span className={`brand-mark${spinning ? ' logo-spinning' : ''}`} aria-hidden="true" onPointerMove={handlePointerMove} onPointerLeave={resetTilt}>
         <svg className="sigma-logo" viewBox="0 0 48 48" fill="none">
-          <circle className="sigma-orbit" cx="24" cy="24" r="20" />
-          <path className="sigma-stroke" d="M31.5 13.5H17l11.3 10.6L16.5 35h15" />
-          <circle className="sigma-dot" cx="38.5" cy="12" r="2.2" />
+          <g className="sigma-orbit-group"><circle className="sigma-orbit" cx="24" cy="24" r="20" /><circle className="sigma-dot" cx="39.3" cy="11.1" r="2.2" /></g>
+          <path className="sigma-stroke" pathLength="100" d="M31.5 13.5H17l11.3 10.6L16.5 35h15" />
         </svg>
       </span>
-      <span className="brand-name">ADVANCED<br /><strong>PROBABILITY</strong></span>
+      <span className="brand-text">
+        <span className="brand-name">ADVANCED<br /><strong>PROBABILITY</strong></span>
+        <span className="brand-sep" aria-hidden="true">\</span>
+        <span className="brand-instructor">Dr. Muhammad Ibrahim Jabr</span>
+      </span>
     </a>
   );
 }
@@ -71,6 +66,7 @@ export const SiteHeader = () => (
         <SectionLinks mobile />
       </details>
     </div>
+    <div className="scroll-progress" aria-hidden="true"><span /></div>
   </header>
 );
 
@@ -80,13 +76,13 @@ export const Hero = () => (
       <div className="hero-copy">
         <p className="eyebrow rise rise-1" data-reveal="rise-1">STATISTICS <span aria-hidden="true">·</span> PROBABILITY <span aria-hidden="true">·</span> INFERENCE</p>
         <h1 className="hero-title rise rise-2" id="hero-title" data-reveal="rise-2">Advanced <span>Probability</span></h1>
-        <p className="lead rise rise-3" data-reveal="rise-3">Explore the course through interactive problems, clear calculations, and graphs that show how each result is built.</p>
+        <WordReveal className="lead rise rise-3" data-reveal="rise-3" text="Explore the course through interactive problems, clear calculations, and graphs that show how each result is built." emphasis={['interactive problems', 'clear calculations', 'graphs']} />
         <div className="hero-actions rise rise-4" data-reveal="rise-4">
           <a className="btn primary" href="#solver">Start solving <span aria-hidden="true">→</span></a>
           <a className="btn ghost" href="#chapters">Explore chapters</a>
         </div>
         <div className="hero-meta rise rise-5" data-reveal="rise-5">
-          <span><b>05</b> course chapters</span><i aria-hidden="true" /><span><b>Σ</b> statistical methods</span>
+          <span><b data-count="5" data-pad="2">05</b> course chapters</span><i aria-hidden="true" /><span><b>Σ</b> statistical methods</span>
         </div>
       </div>
       <div className="hero-art rise rise-3 relative" data-reveal="rise-3" aria-hidden="true">

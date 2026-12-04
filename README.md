@@ -45,4 +45,4 @@ exact identities (F(1,ν) = t²; F(2,ν₂) survival = (1+2x/ν₂)^(−ν₂/2)
 
 
 ## Deploy to GitHub Pages
-Create a GitHub repository named `ahmedhtata` and push the project source. The included workflow at `.github/workflows/deploy.yml` builds the site and publishes `dist/` when commits are pushed to `main`. The Vite base path is configured for the repository URL: https://hataahmed69-creator.github.io/ahmedhtata/.
+The included workflow at `.github/workflows/deploy.yml` builds the site and publishes `dist/` when commits are pushed to `main`. The site is published at https://hataahmed69-creator.github.io/ahmedhtata/.

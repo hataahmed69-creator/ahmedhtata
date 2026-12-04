@@ -6,11 +6,13 @@ import { ChapterTabs, TopicList } from './components/Nav.jsx';
 import ProblemForm from './components/ProblemForm.jsx';
 import Solution, { Notices } from './components/Solution.jsx';
 import useScrollReveal from './hooks/useScrollReveal.js';
+import useMotion from './hooks/useMotion.js';
 
 export default function App() {
   const [ch, setCh] = useState(1), [id, setId] = useState('np'), [vals, setVals] = useState({}), [out, setOut] = useState(null), resRef = useRef(null);
   const topics = TOPICS.filter(t => t.ch === ch), topic = TOPICS.find(t => t.id === id), v = { ...(topic.fields ? defaultsOf(topic) : {}), ...(vals[id] || {}) };
   useScrollReveal([ch, id, out]);
+  useMotion();
   const pick = t => { setId(t); setOut(null); };
   const pickChapter = c => { setCh(c); pick(TOPICS.find(t => t.ch === c).id); };
   const solve = () => {
