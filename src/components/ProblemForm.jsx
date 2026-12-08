@@ -1,8 +1,9 @@
 import React from 'react';
 export default function ProblemForm({ topic, values, onChange, onSolve, onReset }) {
+  const fields = topic.fields.filter(f => !f.showWhen || f.showWhen.values.includes(values[f.showWhen.field]));
   return (
     <form className="panel form rise rise-2" data-reveal="rise-2" onSubmit={e => { e.preventDefault(); onSolve(); }} noValidate>
-      {topic.fields.map((f, index) => { const id = `f-${topic.id}-${f.k}`; const rise = `rise-${(index % 5) + 1}`; return (
+      {fields.map((f, index) => { const id = `f-${topic.id}-${f.k}`; const rise = `rise-${(index % 5) + 1}`; return (
         <div className={`field rise ${rise}${f.k === 'data' ? ' wide' : ''}`} data-reveal={rise} key={f.k}>
           <label htmlFor={id}>{f.label}</label>
           {f.opts ? <select id={id} value={values[f.k]} onChange={e => onChange(f.k, e.target.value)}>{f.opts.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
@@ -14,3 +15,4 @@ export default function ProblemForm({ topic, values, onChange, onSolve, onReset 
     </form>
   );
 }
+

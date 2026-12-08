@@ -25,6 +25,17 @@ export function curvePlot(d, { shade = [], markers = [], title, xlabel }) {
 }
 const make = (type, a, b) => type === 'normal' ? D.normal() : type === 'chi2' ? D.chi2(a) : type === 't' ? D.t(a) : D.F(a, b);
 
+function distributionParams(i, type) {
+  if (type === 'normal') return { a1: 0, a2: 0, n: null };
+  if (type === 'F') return {
+    a1: need(i.df1, 'numerator degrees of freedom', { pos: true }),
+    a2: need(i.df2, 'denominator degrees of freedom', { pos: true }),
+    n: null,
+  };
+  const n = need(i.n, 'sample size n', { int: true, min: 2 });
+  return { a1: n - 1, a2: 0, n };
+}
+
 function normalCore({ mu, sd, kind, a, b, sym, title, preSteps = [], assumptions, warnings = [], N }) {
   const Z = D.normal(), d = D.normal(mu, sd), z = v => (v - mu) / sd, steps = [...preSteps];
   steps.push(`Standardize with z = (x − μ)/σ, μ = ${f(mu)}, σ = ${f(sd)}.`);
@@ -68,56 +79,92 @@ export function clt(i) {
     assumptions: ['Independent observations from one population with finite mean μ and variance σ² (verify).', 'n large (rule of thumb n ≥ 30) or population ≈ normal (verify).', 'σ is the population standard deviation.'] });
 }
 export function critical(i) {
-  const type = i.dist, a1 = type === 'normal' ? 0 : need(i.df1, type === 'F' ? 'numerator df' : 'df', { pos: true }), a2 = type === 'F' ? need(i.df2, 'denominator df', { pos: true }) : 0;
+  const type = i.dist, { a1, a2, n } = distributionParams(i, type);
   const al = need(i.alpha, 'α', { min: 1e-9, max: 0.999 }), d = make(type, a1, a2), nm = d.name, w = [];
   let lo = null, hi = null, steps = [], shade = [];
+  if (n !== null) steps.push(`Sample size n = ${n}; degrees of freedom df = n − 1 = ${a1}.`);
+  if (type === 'F') steps.push(`F degrees of freedom: numerator df₁ = ${a1}, denominator df₂ = ${a2}.`);
   if (i.tail === 'upper' || i.tail === 'two') { hi = quantile(d, i.tail === 'two' ? al / 2 : al, { upper: true }); }
   if (i.tail === 'lower' || i.tail === 'two') { lo = quantile(d, i.tail === 'two' ? al / 2 : al); }
   if (hi !== null) { steps.push(`Upper critical value: P(X > c) = ${f(i.tail === 'two' ? al / 2 : al)} ⇒ c = ${f(hi)}.`); shade.push({ from: hi, to: Infinity }); }
   if (lo !== null) { steps.push(`Lower critical value: P(X < c) = ${f(i.tail === 'two' ? al / 2 : al)} ⇒ c = ${f(lo)}.`); shade.push({ from: -Infinity, to: lo }); }
   if (type === 'chi2' || type === 'F') { if (i.tail === 'lower' || i.tail === 'two') w.push(`${type === 'F' ? 'F' : 'χ²'} is not symmetric: the lower critical value is NOT the negative of the upper one.`); }
   return { title: `Critical value(s): ${nm}`, result: [...(lo !== null ? [{ label: 'Lower critical value', value: lo }] : []), ...(hi !== null ? [{ label: 'Upper critical value', value: hi }] : [])],
-    steps, formulas: [{ expr: 'P(X > c_upper) = α (one-tailed) or α/2 (two-tailed)', where: 'α significance level; c = F⁻¹(1 − tail area)' }], assumptions: [`Distribution is ${nm}.`], warnings: w,
+    steps, formulas: [{ expr: 'P(X > c_upper) = α (one-tailed) or α/2 (two-tailed)', where: type === 'chi2' ? 'For a one-sample variance setting, df = n − 1; α is the significance level.' : 'α is the significance level; c is the quantile for the selected tail.' }], assumptions: [type === 'chi2' ? `Distribution is ${nm}; using df = n − 1 for variance inference assumes a random sample from a normal population.` : `Distribution is ${nm}.`], warnings: w,
     plot: curvePlot(d, { shade, markers: [...(lo !== null ? [{ x: lo, label: `c=${f(lo)}` }] : []), ...(hi !== null ? [{ x: hi, label: `c=${f(hi)}` }] : [])], title: `${nm}: rejection/tail area(s) total ${f(i.tail === 'two' ? al : al)}`, xlabel: 'x' }) };
 }
 export function tailProb(i) {
-  const type = i.dist, d = make(type, type === 'normal' ? 0 : need(i.df1, 'df₁', { pos: true }), type === 'F' ? need(i.df2, 'df₂', { pos: true }) : 0), x = need(i.x, 'x');
+  const type = i.dist, { a1, a2, n } = distributionParams(i, type), d = make(type, a1, a2), x = need(i.x, 'x');
   if (d.sLo === 0 && x < 0) throw new InputError(`${d.name} only takes values ≥ 0.`);
   const L = d.cdf(x), U = d.sf(x);
+  const steps = n === null ? [] : [`Sample size n = ${n}; degrees of freedom df = n − 1 = ${a1}.`];
+  if (type === 'F') steps.push(`F degrees of freedom: numerator df₁ = ${a1}, denominator df₂ = ${a2}.`);
+  steps.push(`Left tail = F(${f(x)}) = ${f(L)}.`, `Right tail = 1 − F(${f(x)}) = ${f(U)} (computed directly, not by subtraction).`);
   return { title: `Tail probabilities: ${d.name}`, result: [{ label: 'P(X ≤ x) (left tail)', value: L }, { label: 'P(X ≥ x) (right tail)', value: U }],
-    steps: [`Left tail = F(${f(x)}) = ${f(L)}.`, `Right tail = 1 − F(${f(x)}) = ${f(U)} (computed directly, not by subtraction).`],
-    formulas: [{ expr: 'P(X ≥ x) = 1 − F(x)', where: 'F is the cdf of the chosen distribution' }], assumptions: [`Distribution is ${d.name}.`], warnings: [],
+    steps,
+    formulas: [{ expr: 'P(X ≥ x) = 1 − F(x)', where: 'F is the cdf of the chosen distribution' }], assumptions: [type === 'chi2' ? `Distribution is ${d.name}; df = n − 1 here assumes a normal-population variance setting.` : `Distribution is ${d.name}.`], warnings: [],
     plot: curvePlot(d, { shade: [{ from: x, to: Infinity }], markers: [{ x, label: `x=${f(x)}` }], title: `${d.name}: shaded right tail = ${f(U)}`, xlabel: 'x' }) };
 }
 function meanSetup(i) {
   const two = i.design === 'two', n1 = need(i.n1, 'n₁', { int: true, min: 2 }), x1 = need(i.x1, 'x̄₁'), known = !two && i.known === 'yes', s1 = need(i.s1, known ? 'σ' : 's₁', { pos: true });
-  if (!two) { const se = s1 / Math.sqrt(n1); return { est: x1, se, ref: known ? D.normal() : D.t(n1 - 1), refName: known ? 'Z ~ N(0,1)' : `T ~ t(${n1 - 1})`, stat: known ? 'z' : 't', par: 'μ', seStep: `SE = ${known ? 'σ' : 's'}/√n = ${f(s1)}/√${n1} = ${f(se)}`,
-    assumptions: ['Random sample; independent observations (verify).', known ? 'σ is known; population normal or n large (verify).' : 'Population approximately normal, or n large (verify).'], warnings: !known && n1 < 30 ? ['Small n with unknown σ: the t procedure relies on near-normal data.'] : [], est0: 'x̄' }; }
+  if (!two) {
+    const se = s1 / Math.sqrt(n1), useZ = known || n1 >= 30, ref = useZ ? D.normal() : D.t(n1 - 1), stat = useZ ? 'z' : 't';
+    const refName = useZ ? 'Z ~ N(0,1)' : `T ~ t(${n1 - 1})`;
+    const seStep = `SE = ${known ? 'σ' : 's'}/√n = ${f(s1)}/√${n1} = ${f(se)}`;
+    const methodStep = known
+      ? `Population SD σ is known; use the standard normal reference distribution.`
+      : n1 >= 30
+        ? `σ is unknown and n = ${n1} ≥ 30; use s to estimate σ and the large-sample z procedure shown in the course slides.`
+        : `σ is unknown and n = ${n1} < 30; use t with df = n − 1 = ${n1 - 1}.`;
+    return { est: x1, se, ref, refName, stat, par: 'μ', seStep, methodStep, n: n1, est0: 'x̄',
+      assumptions: ['Random sample; independent observations (verify).', known ? 'σ is known; population normal or n large (verify).' : n1 >= 30 ? 'σ is estimated by s; the course uses the large-sample z approximation for n ≥ 30.' : 'For the small-sample t procedure, the population should be approximately normal.'],
+      warnings: !known && n1 < 30 ? ['Small n with unknown σ: check that the population is approximately normal before relying on the t procedure.'] : [] };
+  }
   const n2 = need(i.n2, 'n₂', { int: true, min: 2 }), x2 = need(i.x2, 'x̄₂'), s2 = need(i.s2, 's₂', { pos: true }), v1 = s1 * s1 / n1, v2 = s2 * s2 / n2, se = Math.sqrt(v1 + v2), df = (v1 + v2) ** 2 / (v1 * v1 / (n1 - 1) + v2 * v2 / (n2 - 1));
-  return { est: x1 - x2, se, ref: D.t(df), refName: `T ~ t(${f(df)})`, stat: 't', par: 'μ₁ − μ₂', est0: 'x̄₁ − x̄₂', seStep: `SE = √(s₁²/n₁ + s₂²/n₂) = ${f(se)}; Welch df = ${f(df)}`,
+  return { est: x1 - x2, se, ref: D.t(df), refName: `T ~ t(${f(df)})`, stat: 't', par: 'μ₁ − μ₂', est0: 'x̄₁ − x̄₂', seStep: `SE = √(s₁²/n₁ + s₂²/n₂) = ${f(se)}; Welch df = ${f(df)}`, methodStep: `Two independent samples: use Welch's t procedure with Welch–Satterthwaite df = ${f(df)}.`,
     assumptions: ['Two independent random samples (verify).', 'Each population ≈ normal or n large (verify).', 'Welch procedure: equal variances NOT assumed.'], warnings: Math.min(n1, n2) < 30 ? ['Small sample size: check normality before relying on the t procedure.'] : [] };
 }
 export function ciMean(i) {
-  const m = meanSetup(i), al = 1 - need(i.conf, 'confidence level (%)', { min: 50, max: 99.99 }) / 100, c = quantile(m.ref, al / 2, { upper: true }), me = c * m.se, lo = m.est - me, hi = m.est + me;
+  if (i.design === 'two') throw new InputError('This course screen is for a one-sample confidence interval.');
+  const m = meanSetup({ ...i, design: 'one' }), conf = need(i.conf, 'confidence level (%)', { min: 50, max: 99.99 }), al = 1 - conf / 100;
+  const c = quantile(m.ref, al / 2, { upper: true }), lo = m.est - c * m.se, hi = m.est + c * m.se, width = hi - lo;
   const sc = { ...m.ref, pdf: x => m.ref.pdf((x - m.est) / m.se) / m.se, range: () => [m.est - 4.5 * m.se, m.est + 4.5 * m.se] };
-  return { title: `Confidence interval for ${m.par}`, result: [{ label: 'Point estimate', value: m.est }, { label: 'Standard error', value: m.se }, { label: `Critical value (${m.stat}, upper α/2)`, value: c }, { label: 'Margin of error', value: me }, { label: 'Interval', value: `(${f(lo)}, ${f(hi)})` }],
-    steps: [`Point estimate of ${m.par}: ${m.est0} = ${f(m.est)}.`, m.seStep, `α = ${f(al)}; reference distribution ${m.refName}; critical value = ${f(c)}.`, `Margin of error E = ${f(c)} × ${f(m.se)} = ${f(me)}.`, `Interval = ${f(m.est)} ± ${f(me)} = (${f(lo)}, ${f(hi)}).`],
-    formulas: [{ expr: 'estimate ± (critical value) × SE', where: 'critical value = upper α/2 quantile of z or t; SE standard error of the estimate' }], assumptions: m.assumptions, warnings: [...m.warnings, 'The confidence level describes the long-run procedure, not the probability this single interval contains the parameter.'],
+  const criticalStep = m.stat === 't'
+    ? `t critical value t(α/2, n − 1) = t(${f(al / 2)}, ${m.n - 1}) = ${f(c)}.`
+    : `z critical value z(upper tail α/2) = z(${f(al / 2)}) = ${f(c)}.`;
+  const intervalFormula = m.stat === 't' ? 'x̄ ± t_(α/2,n−1) · s/√n' : `x̄ ± z_(α/2) · ${i.known === 'yes' ? 'σ' : 's'}/√n`;
+  return { title: `Confidence interval for ${m.par}`, result: [{ label: 'Point estimate', value: m.est }, { label: 'Sample size n', value: m.n }, { label: 'Standard error', value: m.se }, { label: `Critical value (${m.stat})`, value: c }, { label: 'Confidence interval', value: `(${f(lo)}, ${f(hi)})` }, { label: 'Interval width W = U − L', value: width }],
+    steps: [`Point estimate of ${m.par}: ${m.est0} = ${f(m.est)}.`, m.seStep, m.methodStep, `Confidence level = ${f(conf)}%; α = 1 − ${f(conf / 100)} = ${f(al)}; α/2 = ${f(al / 2)}.`, criticalStep, `Interval = ${f(m.est)} ± (${f(c)} × ${f(m.se)}) = (${f(lo)}, ${f(hi)}).`, `W = U − L = ${f(hi)} − (${f(lo)}) = ${f(width)}.`],
+    formulas: [{ expr: intervalFormula, where: 'Use z when σ is known or, per the course slides, when σ is unknown and n ≥ 30; use t with df = n − 1 when σ is unknown and n < 30.' }, { expr: 'W = U − L', where: 'Width of the confidence interval' }], assumptions: m.assumptions, warnings: [...m.warnings, 'The confidence level describes the long-run procedure, not the probability this single interval contains the parameter.'],
     plot: curvePlot(sc, { shade: [{ from: lo, to: hi }], markers: [{ x: lo, label: `L=${f(lo)}` }, { x: m.est, label: 'est' }, { x: hi, label: `U=${f(hi)}` }], title: 'Sampling distribution of the estimate; shaded = confidence interval', xlabel: m.par }) };
 }
+
+export function sampleSizeMean(i) {
+  const sd = need(i.spread, 'σ or pilot s', { pos: true }), e = need(i.error, 'maximum allowed half-width E', { pos: true });
+  const conf = need(i.conf, 'confidence level (%)', { min: 50, max: 99.99 }), al = 1 - conf / 100, z = quantile(D.normal(), al / 2, { upper: true });
+  const unrounded = (z * sd / e) ** 2;
+  if (!Number.isFinite(unrounded) || unrounded > Number.MAX_SAFE_INTEGER) throw new InputError('The required sample size is too large to represent safely.');
+  const n = Math.max(2, Math.ceil(unrounded)), achieved = z * sd / Math.sqrt(n), w = [], sdSymbol = i.sdSource === 'known' ? 'σ' : 's';
+  if (i.sdSource === 'pilot') w.push('A pilot sample SD s is only a planning estimate of σ; update the sample size if a better SD estimate becomes available.');
+  return { title: 'Required sample size for a mean', result: [{ label: 'Required sample size n', value: n }, { label: 'Unrounded n*', value: unrounded }, { label: 'z critical value', value: z }, { label: 'Achieved half-width at n', value: achieved }],
+    steps: [`Confidence level = ${f(conf)}%; α = ${f(al)}; α/2 = ${f(al / 2)}.`, `Use z(upper tail α/2) = ${f(z)}.`, `n* = (z × ${sdSymbol}/E)² = (${f(z)} × ${f(sd)}/${f(e)})² = ${f(unrounded)}.`, `Round up to the next whole number: n = ceil(${f(unrounded)}) = ${n}.`, `Check: z × ${sdSymbol}/√n = ${f(z)} × ${f(sd)}/√${n} = ${f(achieved)}, which is ≤ E = ${f(e)}.`],
+    formulas: [{ expr: 'n = ceil((z_(1−α/2) · σ / E)²)', where: 'Use a pilot sample SD s in place of σ when the population SD is unknown; always round n upward.' }], assumptions: ['The observations are independent.', 'The population SD σ is known or has a reasonable pilot estimate.', 'The z-based formula follows the course slide for confidence-interval precision.'], warnings: w,
+    plot: curvePlot(D.normal(), { shade: [{ from: -z, to: z }], markers: [{ x: -z, label: `−z=${f(-z)}` }, { x: z, label: `z=${f(z)}` }], title: `${f(conf)}% central normal area used for planning`, xlabel: 'z' }) };
+}
 export function testMean(i) {
-  const m = meanSetup(i), mu0 = need(i.mu0, 'hypothesized value'), al = need(i.alpha, 'α', { min: 1e-9, max: 0.5 }), t = (m.est - mu0) / m.se, alt = i.alt;
-  const p = alt === 'two' ? 2 * m.ref.sf(Math.abs(t)) : alt === 'left' ? m.ref.cdf(t) : m.ref.sf(t);
+  const m = meanSetup(i), mu0 = need(i.mu0, 'hypothesized value'), al = need(i.alpha, 'α', { min: 1e-9, max: 0.5 }), statistic = (m.est - mu0) / m.se, alt = i.alt;
+  const p = alt === 'two' ? 2 * m.ref.sf(Math.abs(statistic)) : alt === 'left' ? m.ref.cdf(statistic) : m.ref.sf(statistic);
   const cu = alt === 'two' ? quantile(m.ref, al / 2, { upper: true }) : alt === 'right' ? quantile(m.ref, al, { upper: true }) : null, cl = alt === 'two' ? -cu : alt === 'left' ? quantile(m.ref, al) : null;
   const rej = p < al, sym = alt === 'two' ? '≠' : alt === 'left' ? '<' : '>';
   const shade = [...(cu !== null ? [{ from: cu, to: Infinity }] : []), ...(cl !== null ? [{ from: -Infinity, to: cl }] : [])];
-  return { title: `Hypothesis test for ${m.par}`, result: [{ label: `Test statistic ${m.stat}`, value: t }, { label: 'p-value', value: p }, { label: 'Decision', value: rej ? 'Reject H₀' : 'Fail to reject H₀' }],
-    steps: [`H₀: ${m.par} = ${f(mu0)}   vs   H₁: ${m.par} ${sym} ${f(mu0)};  α = ${f(al)}.`, m.seStep, `${m.stat} = (${m.est0} − ${f(mu0)})/SE = (${f(m.est)} − ${f(mu0)})/${f(m.se)} = ${f(t)};  reference ${m.refName}.`,
-      `Critical value(s): ${[cl, cu].filter(v => v !== null).map(f).join(', ')}.`, `p-value = ${alt === 'two' ? '2·P(T ≥ |t|)' : alt === 'left' ? 'P(T ≤ t)' : 'P(T ≥ t)'} = ${f(p)}.`,
+  const refSymbol = m.stat === 't' ? 'T' : 'Z';
+  return { title: `Hypothesis test for ${m.par}`, result: [{ label: `Test statistic ${m.stat}`, value: statistic }, { label: 'p-value', value: p }, { label: 'Decision', value: rej ? 'Reject H₀' : 'Fail to reject H₀' }],
+    steps: [`H₀: ${m.par} = ${f(mu0)}   vs   H₁: ${m.par} ${sym} ${f(mu0)};  α = ${f(al)}.`, m.seStep, m.methodStep, `${m.stat} = (${m.est0} − ${f(mu0)})/SE = (${f(m.est)} − ${f(mu0)})/${f(m.se)} = ${f(statistic)}; reference ${m.refName}.`,
+      `Critical value(s): ${[cl, cu].filter(v => v !== null).map(f).join(', ')}.`, `p-value = ${alt === 'two' ? `2·P(${refSymbol} ≥ |${m.stat}|)` : alt === 'left' ? `P(${refSymbol} ≤ ${m.stat})` : `P(${refSymbol} ≥ ${m.stat})`} = ${f(p)}.`,
       `Decision rule: reject H₀ if p < α (equivalently, if the statistic falls in the shaded region). ${f(p)} ${rej ? '<' : '≥'} ${f(al)} ⇒ ${rej ? 'reject' : 'fail to reject'} H₀.`,
       `Conclusion: at the ${f(al * 100)}% level there is ${rej ? '' : 'not '}sufficient evidence that ${m.par} ${sym} ${f(mu0)}.`],
     formulas: [{ expr: `${m.stat} = (estimate − hypothesized value)/SE`, where: 'SE standard error of the estimate' }], assumptions: m.assumptions, warnings: [...m.warnings, 'Failing to reject H₀ is not proof that H₀ is true.'],
-    plot: curvePlot(m.ref, { shade, markers: [{ x: t, label: `${m.stat}=${f(t)}` }], title: `${m.refName}: shaded = rejection region, line = observed statistic`, xlabel: m.stat }) };
+    plot: curvePlot(m.ref, { shade, markers: [{ x: statistic, label: `${m.stat}=${f(statistic)}` }], title: `${m.refName}: shaded = rejection region, line = observed statistic`, xlabel: m.stat }) };
 }
 const nums = (s, name) => s.split(/[\s,;]+/).filter(Boolean).map(v => { const x = Number(v); if (!Number.isFinite(x)) throw new InputError(`${name}: "${v}" is not a number.`); return x; });
 export function regression(i) {
@@ -160,3 +207,4 @@ export function poisson(i) {
     formulas: [{ expr: 'P(N(t)=j) = e^(−λt) (λt)ʲ / j!', where: 'λ rate (events per unit time), t length of interval, j event count' }], assumptions: ['Events occur independently, one at a time, at a constant average rate λ (verify). λ and t must use the same time unit.'], warnings: [],
     plot: { kind: 'bars', title: `Poisson(μ=${f(mu)}) pmf; highlighted bars = event N ${sym} ${k}`, xlabel: 'number of events N(t)', ylabel: 'P(N = j)', bars: Array.from({ length: top + 1 }, (_, j) => ({ x: j, y: pmf(j), hi: ev(j) })) } };
 }
+

@@ -10,7 +10,8 @@ import useMotion from './hooks/useMotion.js';
 
 export default function App() {
   const [ch, setCh] = useState(1), [id, setId] = useState('np'), [vals, setVals] = useState({}), [out, setOut] = useState(null), resRef = useRef(null);
-  const topics = TOPICS.filter(t => t.ch === ch), topic = TOPICS.find(t => t.id === id), v = { ...(topic.fields ? defaultsOf(topic) : {}), ...(vals[id] || {}) };
+  const topics = TOPICS.filter(t => t.ch === ch), topic = TOPICS.find(t => t.id === id), saved = vals[id] || {};
+  const v = { ...(topic.fields ? defaultsOf(topic) : {}), ...saved };
   useScrollReveal([ch, id, out]);
   useMotion();
   const pick = t => { setId(t); setOut(null); };
@@ -27,7 +28,7 @@ export default function App() {
         <section className="wrap section solver-section" id="solver" aria-labelledby="solver-heading"><SectionHead id="solver-heading" no="02" label="Solver" title={topic.title}>{topic.about}</SectionHead>
           <TopicList topics={topics} value={id} onChange={pick} />
           {topic.planned ? <div className="panel planned rise rise-2" data-reveal="rise-2"><h3>Not implemented yet</h3><p>{topic.note}</p></div> :
-            <ProblemForm topic={topic} values={v} onChange={(k, x) => { setVals({ ...vals, [id]: { ...v, [k]: x } }); }} onSolve={solve} onReset={() => { setVals({ ...vals, [id]: undefined }); setOut(null); }} />}
+            <ProblemForm topic={topic} values={v} onChange={(k, x) => { const next = { ...v, [k]: x }; if (id === 'ht' && k === 'design' && ((v.design === 'one' && v.mu0 === '50') || (v.design === 'two' && v.mu0 === '0'))) next.mu0 = x === 'two' ? '0' : '50'; setVals({ ...vals, [id]: next }); }} onSolve={solve} onReset={() => { setVals({ ...vals, [id]: undefined }); setOut(null); }} />}
           <div className="result-anchor" tabIndex={-1} ref={resRef} aria-live="polite">
             {!topic.planned && !(out && out.id === id) && <div className="empty panel rise rise-3" data-reveal="rise-3"><p>Enter your values and press <b>Solve →</b>. The result, steps, formulas, assumptions and graph appear here.</p></div>}
             {out && out.id === id && out.err && <Notices kind="error" items={[out.err]} />}
@@ -37,3 +38,4 @@ export default function App() {
     </>
   );
 }
+
