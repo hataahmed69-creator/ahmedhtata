@@ -29,7 +29,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 94px; }
+html { scroll-behavior: smooth; scroll-padding-top: 112px; }
 body {
   min-width: 320px;
   margin: 0;
@@ -60,7 +60,24 @@ h3 { font-size: 1.3rem; }
 code { font-family: var(--mono); }
 
 /* Header and interactive sigma mark */
-.site-header { position: sticky; z-index: 30; top: 0; border-bottom: 1px solid var(--border); background: rgba(20, 14, 9, .9); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.site-header {
+  position: fixed;
+  z-index: 30;
+  top: 20px;
+  left: 50%;
+  width: min(90%, calc(var(--content) + 56px));
+  margin-inline: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-strong);
+  border-radius: 22px 10px 22px 10px;
+  background: rgba(20, 14, 9, .82);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .045);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  transition: border-color .25s ease, background .25s ease, box-shadow .25s ease;
+}
+.site-header:hover { border-color: rgba(238, 190, 105, .52); background: rgba(20, 14, 9, .9); box-shadow: 0 17px 40px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .06); }
+.site-main { padding-top: 104px; }
 .header-inner { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 14px; min-width: 0; color: var(--cream); text-decoration: none; }
 .brand-mark {
@@ -160,7 +177,7 @@ code { font-family: var(--mono); }
 
 /* Section rhythm and course cards */
 .site-main { overflow: clip; }
-.section { padding: clamp(68px, 8vw, 104px) 0; scroll-margin-top: 82px; }
+.section { padding: clamp(68px, 8vw, 104px) 0; scroll-margin-top: 0; }
 .section + .section { border-top: 1px solid rgba(226, 174, 83, .12); }
 .section-head { max-width: 760px; margin-bottom: 30px; }
 .section-head h2 { margin: 12px 0 12px; }
@@ -326,8 +343,29 @@ thead th, th[scope='row'] { color: var(--muted); font-weight: 700; text-align: l
   .hero-title { max-width: 12ch; font-size: clamp(3rem, 5.5vw, 3.8rem); }
 }
 
+/* Keep the full navigation available in a compact menu before tablet widths get tight. */
+@media (min-width: 768px) and (max-width: 960px) {
+  .site-header { left: 14px; right: 14px; width: auto; transform: none; }
+  .header-inner { gap: 16px; }
+  .desktop-nav { display: none; }
+  .mobile-nav { position: relative; display: block; flex: 0 0 auto; }
+  .mobile-nav summary { width: 44px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--border-strong); border-radius: 12px; background: rgba(232, 174, 76, .06); cursor: pointer; list-style: none; }
+  .mobile-nav summary::-webkit-details-marker { display: none; }
+  .mobile-nav summary span { width: 18px; height: 2px; border-radius: 2px; background: var(--accent-bright); transition: transform .2s ease, opacity .2s ease; }
+  .mobile-nav[open] summary span:first-child { transform: translateY(7px) rotate(45deg); }
+  .mobile-nav[open] summary span:nth-child(2) { opacity: 0; }
+  .mobile-nav[open] summary span:last-child { transform: translateY(-7px) rotate(-45deg); }
+  .mobile-nav nav { position: absolute; top: calc(100% + 12px); right: 0; width: min(280px, calc(100vw - 36px)); display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border-strong); border-radius: 14px; background: #21180f; box-shadow: var(--shadow); }
+  .mobile-nav nav a { padding: 11px 12px; border-radius: 9px; }
+  .mobile-nav nav a:hover { background: rgba(232, 174, 76, .09); }
+  .mobile-nav nav .nav-cta { margin-top: 5px; text-align: center; }
+}
+
 /* Mobile navigation and layout */
 @media (max-width: 767px) {
+  html { scroll-padding-top: 100px; }
+  .site-header { top: 14px; left: 10px; right: 10px; width: auto; transform: none; }
+  .site-main { padding-top: 92px; }
   .wrap { width: min(100% - 32px, var(--content)); }
   .header-inner { min-height: 70px; gap: 10px; }
   .brand { flex: 1 1 auto; gap: 10px; }
@@ -365,6 +403,8 @@ thead th, th[scope='row'] { color: var(--muted); font-weight: 700; text-align: l
 }
 
 @media (max-width: 520px) {
+  html { scroll-padding-top: 96px; }
+  .site-main { padding-top: 88px; }
   body { font-size: 15px; }
   .wrap { width: min(100% - 30px, var(--content)); }
   .header-inner { min-height: 66px; gap: 8px; }
